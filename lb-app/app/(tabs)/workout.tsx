@@ -9,11 +9,16 @@ import {
   Alert,
   Modal,
   TextInput,
+  Image,
+  StatusBar,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { apiService } from '@/services/api';
-import { Exercise, WorkoutExercise, WorkoutSet, Workout } from '@/types';
+import { Exercise, WorkoutExercise, Workout } from '@/types';
 import { Colors } from '@/constants/theme';
+
+const HEADER_IMAGE_URI =
+  'https://images.pexels.com/photos/949128/pexels-photo-949128.jpeg';
 
 export default function WorkoutScreen() {
   const router = useRouter();
@@ -25,7 +30,9 @@ export default function WorkoutScreen() {
   // Workout creation state
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [selectedExercises, setSelectedExercises] = useState<Set<string>>(new Set());
-  const [workoutExercises, setWorkoutExercises] = useState<Map<string, WorkoutExercise>>(new Map());
+  const [workoutExercises, setWorkoutExercises] = useState<Map<string, WorkoutExercise>>(
+    new Map()
+  );
   const [workoutName, setWorkoutName] = useState('');
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -79,15 +86,14 @@ export default function WorkoutScreen() {
       setWorkoutName(workout.workoutName);
       setEditingWorkoutId(workoutId);
 
-      // Populate exercises
       const newSelected = new Set<string>();
       const newWorkoutExercises = new Map<string, WorkoutExercise>();
 
-      workout.exercises.forEach((ex) => {
+      workout.exercises.forEach((ex: any) => {
         newSelected.add(ex.exerciseId);
         newWorkoutExercises.set(ex.exerciseId, {
           exerciseId: ex.exerciseId,
-          sets: ex.sets.map((s) => ({
+          sets: ex.sets.map((s: any) => ({
             setNumber: s.setNumber,
             reps: s.reps,
             weightLifted: s.weightLifted,
@@ -110,20 +116,19 @@ export default function WorkoutScreen() {
       setWorkoutName(copied.workoutName || '');
       setEditingWorkoutId(null);
 
-      // Populate exercises from copy
       const newSelected = new Set<string>();
       const newWorkoutExercises = new Map<string, WorkoutExercise>();
 
-      copied.exercises.forEach((ex) => {
+      copied.exercises.forEach((ex: any) => {
         newSelected.add(ex.exerciseId);
         newWorkoutExercises.set(ex.exerciseId, {
           exerciseId: ex.exerciseId,
-          sets: ex.sets.map((s) => ({
+          sets: ex.sets.map((s: any) => ({
             setNumber: s.setNumber,
             reps: s.reps,
             weightLifted: s.weightLifted,
           })),
-          isCompleted: false, // Reset completion status
+          isCompleted: false,
         });
       });
 
@@ -188,7 +193,12 @@ export default function WorkoutScreen() {
     }
   };
 
-  const updateSet = (exerciseId: string, setIndex: number, field: 'reps' | 'weightLifted', value: string) => {
+  const updateSet = (
+    exerciseId: string,
+    setIndex: number,
+    field: 'reps' | 'weightLifted',
+    value: string
+  ) => {
     const exercise = workoutExercises.get(exerciseId);
     if (exercise) {
       const newSets = [...exercise.sets];
@@ -278,9 +288,7 @@ export default function WorkoutScreen() {
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     const today = new Date();
-    if (date.toDateString() === today.toDateString()) {
-      return 'Today';
-    }
+    if (date.toDateString() === today.toDateString()) return 'Today';
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
@@ -305,16 +313,28 @@ export default function WorkoutScreen() {
 
   return (
     <View style={styles.container}>
+      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+        {/* ✅ Header Image as BG + Heading/Subheading */}
+        <View style={styles.headerImageWrap}>
+          <Image source={{ uri: HEADER_IMAGE_URI }} style={styles.headerImage} />
+          <View style={styles.headerOverlay} />
+
+          <View style={styles.headerTextContainer}>
+            <Text style={styles.headerTitle}>Workouts</Text>
+            <Text style={styles.headerSubtitle}>Plan, track and crush today’s session</Text>
+          </View>
+        </View>
+
         <View style={styles.content}>
-          {/* Create New Workout Button */}
           <TouchableOpacity style={styles.createButton} onPress={handleCreateNew}>
             <Text style={styles.createButtonText}>+ Create New Workout for Today</Text>
           </TouchableOpacity>
 
-          {/* Workouts List */}
           <View style={styles.workoutsSection}>
             <Text style={styles.sectionTitle}>My Workouts</Text>
+
             {workouts.length === 0 ? (
               <View style={styles.emptyState}>
                 <Text style={styles.emptyStateText}>No workouts yet</Text>
@@ -327,9 +347,7 @@ export default function WorkoutScreen() {
                     <View style={styles.workoutCardInfo}>
                       <Text style={styles.workoutName}>{workout.workoutName}</Text>
                       <Text style={styles.workoutDate}>{formatDate(workout.workoutDate)}</Text>
-                      <Text style={styles.workoutDetails}>
-                        {workout.exercises.length} exercises
-                      </Text>
+                      <Text style={styles.workoutDetails}>{workout.exercises.length} exercises</Text>
                     </View>
                     <WorkoutMenu
                       workoutId={workout.workoutId}
@@ -352,9 +370,7 @@ export default function WorkoutScreen() {
             <TouchableOpacity onPress={() => setShowCreateModal(false)}>
               <Text style={styles.modalCancelButton}>Cancel</Text>
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>
-              {editingWorkoutId ? 'Edit Workout' : 'Create Workout'}
-            </Text>
+            <Text style={styles.modalTitle}>{editingWorkoutId ? 'Edit Workout' : 'Create Workout'}</Text>
             <TouchableOpacity onPress={saveWorkout} disabled={saving}>
               {saving ? (
                 <ActivityIndicator color={Colors.dark.primaryYellow} />
@@ -389,25 +405,21 @@ export default function WorkoutScreen() {
             {selectedExerciseList.length > 0 && (
               <View style={styles.selectedSection}>
                 <Text style={styles.sectionTitle}>Selected Exercises</Text>
+
                 {selectedExerciseList.map(({ exercise, workoutData }) => (
                   <View key={exercise.exerciseId} style={styles.exerciseCard}>
                     <View style={styles.exerciseHeader}>
                       <View style={styles.exerciseHeaderLeft}>
                         <TouchableOpacity
-                          style={[
-                            styles.checkbox,
-                            workoutData.isCompleted && styles.checkboxChecked,
-                          ]}
+                          style={[styles.checkbox, workoutData.isCompleted && styles.checkboxChecked]}
                           onPress={() => toggleExerciseCompleted(exercise.exerciseId)}
                         >
                           {workoutData.isCompleted && <Text style={styles.checkmark}>✓</Text>}
                         </TouchableOpacity>
                         <Text style={styles.exerciseName}>{exercise.name}</Text>
                       </View>
-                      <TouchableOpacity
-                        onPress={() => toggleExercise(exercise)}
-                        style={styles.removeButton}
-                      >
+
+                      <TouchableOpacity onPress={() => toggleExercise(exercise)} style={styles.removeButton}>
                         <Text style={styles.removeButtonText}>Remove</Text>
                       </TouchableOpacity>
                     </View>
@@ -419,9 +431,11 @@ export default function WorkoutScreen() {
                         <Text style={styles.setHeaderText}>Weight</Text>
                         <View style={styles.setHeaderText} />
                       </View>
+
                       {workoutData.sets.map((set, index) => (
                         <View key={index} style={styles.setRow}>
                           <Text style={styles.setNumber}>{set.setNumber}</Text>
+
                           <TextInput
                             style={styles.setInput}
                             placeholder="0"
@@ -430,6 +444,7 @@ export default function WorkoutScreen() {
                             value={set.reps > 0 ? set.reps.toString() : ''}
                             onChangeText={(value) => updateSet(exercise.exerciseId, index, 'reps', value)}
                           />
+
                           <TextInput
                             style={styles.setInput}
                             placeholder="0"
@@ -440,6 +455,7 @@ export default function WorkoutScreen() {
                               updateSet(exercise.exerciseId, index, 'weightLifted', value)
                             }
                           />
+
                           {workoutData.sets.length > 1 && (
                             <TouchableOpacity
                               onPress={() => removeSet(exercise.exerciseId, index)}
@@ -450,10 +466,8 @@ export default function WorkoutScreen() {
                           )}
                         </View>
                       ))}
-                      <TouchableOpacity
-                        style={styles.addSetButton}
-                        onPress={() => addSet(exercise.exerciseId)}
-                      >
+
+                      <TouchableOpacity style={styles.addSetButton} onPress={() => addSet(exercise.exerciseId)}>
                         <Text style={styles.addSetText}>+ Add Set</Text>
                       </TouchableOpacity>
                     </View>
@@ -466,6 +480,7 @@ export default function WorkoutScreen() {
               <Text style={styles.sectionTitle}>
                 {selectedExerciseList.length > 0 ? 'Add More Exercises' : 'Select Exercises'}
               </Text>
+
               {filteredExercises.map((exercise) => {
                 const isSelected = selectedExercises.has(exercise.exerciseId);
                 return (
@@ -478,6 +493,7 @@ export default function WorkoutScreen() {
                       <Text style={styles.exerciseListItemName}>{exercise.name}</Text>
                       <Text style={styles.exerciseListItemCategory}>{exercise.category}</Text>
                     </View>
+
                     {isSelected && (
                       <View style={styles.selectedBadge}>
                         <Text style={styles.selectedBadgeText}>✓</Text>
@@ -513,6 +529,7 @@ function WorkoutMenu({
       <TouchableOpacity onPress={() => setShowMenu(true)}>
         <Text style={styles.menuButton}>⋯</Text>
       </TouchableOpacity>
+
       <Modal visible={showMenu} transparent animationType="fade">
         <TouchableOpacity
           style={styles.menuOverlay}
@@ -529,6 +546,7 @@ function WorkoutMenu({
             >
               <Text style={styles.menuItemText}>Edit</Text>
             </TouchableOpacity>
+
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => {
@@ -538,6 +556,7 @@ function WorkoutMenu({
             >
               <Text style={styles.menuItemText}>Copy</Text>
             </TouchableOpacity>
+
             <TouchableOpacity
               style={[styles.menuItem, styles.menuItemDanger]}
               onPress={() => {
@@ -568,10 +587,47 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
+
+  // ✅ Header background image
+  headerImageWrap: {
+    height: '28%',
+    minHeight: 220,
+    width: '100%',
+    position: 'relative',
+    backgroundColor: Colors.dark.background,
+  },
+  headerImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+  headerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  headerTextContainer: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    paddingHorizontal: 20,
+    paddingBottom: 18,
+  },
+  headerTitle: {
+    fontSize: 34,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 6,
+  },
+  headerSubtitle: {
+    fontSize: 16,
+    color: 'rgba(255,255,255,0.9)',
+  },
+
   content: {
     padding: 20,
-    paddingTop: 60,
+    paddingTop: 20,
   },
+
   createButton: {
     backgroundColor: Colors.dark.primaryYellow,
     borderRadius: 16,
@@ -584,6 +640,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
   },
+
   workoutsSection: {
     marginTop: 8,
   },
@@ -593,6 +650,7 @@ const styles = StyleSheet.create({
     color: Colors.dark.text,
     marginBottom: 16,
   },
+
   emptyState: {
     backgroundColor: Colors.dark.cardBackground,
     borderRadius: 16,
@@ -608,6 +666,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.dark.textSecondary,
   },
+
   workoutCard: {
     backgroundColor: Colors.dark.cardBackground,
     borderRadius: 16,
@@ -637,6 +696,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.dark.textSecondary,
   },
+
   menuButton: {
     fontSize: 24,
     color: Colors.dark.text,
@@ -669,6 +729,7 @@ const styles = StyleSheet.create({
   menuItemTextDanger: {
     color: Colors.dark.accentOrange,
   },
+
   modalContainer: {
     flex: 1,
     backgroundColor: Colors.dark.background,
@@ -700,6 +761,7 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 20,
   },
+
   workoutNameContainer: {
     marginBottom: 20,
   },
@@ -718,6 +780,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.dark.border,
   },
+
   searchContainer: {
     marginBottom: 20,
   },
@@ -730,6 +793,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.dark.border,
   },
+
   selectedSection: {
     marginBottom: 24,
   },
@@ -783,6 +847,7 @@ const styles = StyleSheet.create({
     color: Colors.dark.accentOrange,
     fontSize: 14,
   },
+
   setsContainer: {
     marginTop: 8,
   },
@@ -843,6 +908,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
+
   exerciseListSection: {
     marginTop: 8,
   },

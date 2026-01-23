@@ -1,9 +1,8 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Text } from 'react-native';
+import { MaterialIcons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
 
 export default function TabLayout() {
@@ -32,9 +31,9 @@ export default function TabLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color, focused }) => (
-            <IconSymbol
+            <MaterialIcons
+              name="home"
               size={24}
-              name="house.fill"
               color={focused ? Colors.dark.primaryYellow : color}
             />
           ),
@@ -45,9 +44,11 @@ export default function TabLayout() {
         options={{
           title: 'Workout',
           tabBarIcon: ({ color, focused }) => (
-            <Text style={{ fontSize: 24, color: focused ? Colors.dark.primaryYellow : color }}>
-              🏋️
-            </Text>
+            <MaterialIcons
+              name="fitness-center"
+              size={24}
+              color={focused ? Colors.dark.primaryYellow : color}
+            />
           ),
         }}
       />
@@ -56,9 +57,9 @@ export default function TabLayout() {
         options={{
           title: 'Progress',
           tabBarIcon: ({ color, focused }) => (
-            <IconSymbol
+            <MaterialCommunityIcons
+              name="chart-line"
               size={24}
-              name="chart.line.uptrend.xyaxis"
               color={focused ? Colors.dark.primaryYellow : color}
             />
           ),
@@ -69,9 +70,11 @@ export default function TabLayout() {
         options={{
           title: 'Nutrition',
           tabBarIcon: ({ color, focused }) => (
-            <Text style={{ fontSize: 24, color: focused ? Colors.dark.primaryYellow : color }}>
-              🍎
-            </Text>
+            <MaterialCommunityIcons
+              name="food-apple"
+              size={24}
+              color={focused ? Colors.dark.primaryYellow : color}
+            />
           ),
         }}
       />
@@ -80,9 +83,9 @@ export default function TabLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, focused }) => (
-            <IconSymbol
+            <MaterialIcons
+              name="person"
               size={24}
-              name="person.fill"
               color={focused ? Colors.dark.primaryYellow : color}
             />
           ),
