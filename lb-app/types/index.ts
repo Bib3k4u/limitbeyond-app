@@ -31,7 +31,9 @@ export interface Exercise {
   name: string;
   description?: string;
   category: string;
-  muscleGroup: string;
+  primaryMuscleGroup: string;
+  secondaryMuscleGroup?: string;
+  muscleGroup?: string; // For backward compatibility
 }
 
 export interface WorkoutSet {

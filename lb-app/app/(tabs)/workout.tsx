@@ -32,6 +32,7 @@ export default function WorkoutScreen() {
 
   // Workout creation state
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [exercisesLoading, setExercisesLoading] = useState(false);
   const [selectedExercises, setSelectedExercises] = useState<Set<string>>(new Set());
   const [workoutExercises, setWorkoutExercises] = useState<Map<string, WorkoutExercise>>(
     new Map()
@@ -41,6 +42,10 @@ export default function WorkoutScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedMuscleGroup, setSelectedMuscleGroup] = useState<string>('all');
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const [showMuscleDropdown, setShowMuscleDropdown] = useState(false);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -70,10 +75,13 @@ export default function WorkoutScreen() {
 
   const loadExercises = async () => {
     try {
+      setExercisesLoading(true);
       const response = await apiService.getExercises({ size: 100 });
       setExercises(response.content);
     } catch (error) {
       Alert.alert('Error', 'Failed to load exercises');
+    } finally {
+      setExercisesLoading(false);
     }
   };
 
@@ -83,6 +91,9 @@ export default function WorkoutScreen() {
     setSelectedExercises(new Set());
     setWorkoutExercises(new Map());
     setEditingWorkoutId(null);
+    setSearchQuery('');
+    setSelectedCategory('all');
+    setSelectedMuscleGroup('all');
     setShowCreateModal(true);
   };
 
@@ -311,9 +322,23 @@ export default function WorkoutScreen() {
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
-  const filteredExercises = exercises.filter((ex) =>
-    ex.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Get unique categories and muscle groups for filters
+  const categories = ['all', ...new Set(exercises.map((ex) => ex.category))];
+  const muscleGroupsSet = new Set<string>();
+  exercises.forEach((ex) => {
+    if (ex.primaryMuscleGroup) muscleGroupsSet.add(ex.primaryMuscleGroup);
+    if (ex.secondaryMuscleGroup) muscleGroupsSet.add(ex.secondaryMuscleGroup);
+  });
+  const muscleGroups = ['all', ...Array.from(muscleGroupsSet)];
+
+  const filteredExercises = exercises.filter((ex) => {
+    const matchesSearch = ex.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCategory = selectedCategory === 'all' || ex.category === selectedCategory;
+    const matchesMuscle = selectedMuscleGroup === 'all' || 
+                         ex.primaryMuscleGroup === selectedMuscleGroup || 
+                         ex.secondaryMuscleGroup === selectedMuscleGroup;
+    return matchesSearch && matchesCategory && matchesMuscle;
+  });
 
   const selectedExerciseList = Array.from(selectedExercises)
     .map((id) => {
@@ -456,6 +481,104 @@ export default function WorkoutScreen() {
               />
             </View>
 
+            <View style={styles.filtersContainer}>
+              {/* Category Filter */}
+              <View style={styles.filterSection}>
+                <Text style={styles.filterLabel}>Category</Text>
+                <View>
+                  <TouchableOpacity
+                    style={styles.dropdownButton}
+                    onPress={() => setShowCategoryDropdown(!showCategoryDropdown)}
+                  >
+                    <Text style={styles.dropdownButtonText}>
+                      {selectedCategory === 'all' ? 'All Categories' : selectedCategory}
+                    </Text>
+                    <Text style={styles.dropdownArrow}>{showCategoryDropdown ? '▼' : '▶'}</Text>
+                  </TouchableOpacity>
+                  
+                  {showCategoryDropdown && (
+                    <View style={styles.dropdownMenu}>
+                      <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
+                        <TouchableOpacity
+                          style={[styles.dropdownItem, selectedCategory === 'all' && styles.dropdownItemActive]}
+                          onPress={() => {
+                            setSelectedCategory('all');
+                            setShowCategoryDropdown(false);
+                          }}
+                        >
+                          <Text style={[styles.dropdownItemText, selectedCategory === 'all' && styles.dropdownItemTextActive]}>
+                            All Categories
+                          </Text>
+                        </TouchableOpacity>
+                        {categories.filter((c) => c !== 'all').map((category, idx) => (
+                          <TouchableOpacity
+                            key={`cat-${idx}-${category}`}
+                            style={[styles.dropdownItem, selectedCategory === category && styles.dropdownItemActive]}
+                            onPress={() => {
+                              setSelectedCategory(category);
+                              setShowCategoryDropdown(false);
+                            }}
+                          >
+                            <Text style={[styles.dropdownItemText, selectedCategory === category && styles.dropdownItemTextActive]}>
+                              {category}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                    </View>
+                  )}
+                </View>
+              </View>
+
+              {/* Muscle Group Filter */}
+              <View style={styles.filterSection}>
+                <Text style={styles.filterLabel}>Muscle Group</Text>
+                <View>
+                  <TouchableOpacity
+                    style={styles.dropdownButton}
+                    onPress={() => setShowMuscleDropdown(!showMuscleDropdown)}
+                  >
+                    <Text style={styles.dropdownButtonText}>
+                      {selectedMuscleGroup === 'all' ? 'All Muscles' : selectedMuscleGroup}
+                    </Text>
+                    <Text style={styles.dropdownArrow}>{showMuscleDropdown ? '▼' : '▶'}</Text>
+                  </TouchableOpacity>
+                  
+                  {showMuscleDropdown && (
+                    <View style={styles.dropdownMenu}>
+                      <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
+                        <TouchableOpacity
+                          style={[styles.dropdownItem, selectedMuscleGroup === 'all' && styles.dropdownItemActive]}
+                          onPress={() => {
+                            setSelectedMuscleGroup('all');
+                            setShowMuscleDropdown(false);
+                          }}
+                        >
+                          <Text style={[styles.dropdownItemText, selectedMuscleGroup === 'all' && styles.dropdownItemTextActive]}>
+                            All Muscle Groups
+                          </Text>
+                        </TouchableOpacity>
+                        {muscleGroups.filter((m) => m !== 'all').map((muscle, idx) => (
+                          <TouchableOpacity
+                            key={`muscle-${idx}-${muscle}`}
+                            style={[styles.dropdownItem, selectedMuscleGroup === muscle && styles.dropdownItemActive]}
+                            onPress={() => {
+                              setSelectedMuscleGroup(muscle);
+                              setShowMuscleDropdown(false);
+                            }}
+                          >
+                            <Text style={[styles.dropdownItemText, selectedMuscleGroup === muscle && styles.dropdownItemTextActive]}>
+                              {muscle}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                    </View>
+                  )}
+                </View>
+              </View>
+            </View>
+
             {selectedExerciseList.length > 0 && (
               <View style={styles.selectedSection}>
                 <Text style={styles.sectionTitle}>Selected Exercises</Text>
@@ -535,27 +658,58 @@ export default function WorkoutScreen() {
                 {selectedExerciseList.length > 0 ? 'Add More Exercises' : 'Select Exercises'}
               </Text>
 
-              {filteredExercises.map((exercise) => {
-                const isSelected = selectedExercises.has(exercise.exerciseId);
-                return (
-                  <TouchableOpacity
-                    key={exercise.exerciseId}
-                    style={[styles.exerciseListItem, isSelected && styles.exerciseListItemSelected]}
-                    onPress={() => toggleExercise(exercise)}
-                  >
-                    <View style={styles.exerciseListItemContent}>
-                      <Text style={styles.exerciseListItemName}>{exercise.name}</Text>
-                      <Text style={styles.exerciseListItemCategory}>{exercise.category}</Text>
-                    </View>
+              {exercisesLoading ? (
+                <View style={styles.loadingExercises}>
+                  <ActivityIndicator size="large" color={Colors.dark.primaryYellow} />
+                  <Text style={styles.loadingText}>Loading exercises...</Text>
+                </View>
+              ) : filteredExercises.length === 0 ? (
+                <View style={styles.noExercises}>
+                  <Text style={styles.noExercisesText}>No exercises found</Text>
+                </View>
+              ) : (
+                <View>
+                  {filteredExercises.map((exercise, idx) => {
+                    const isSelected = selectedExercises.has(exercise.exerciseId);
+                    return (
+                      <TouchableOpacity
+                        key={`exercise-${exercise.exerciseId}-${idx}`}
+                        style={[styles.exerciseListItem, isSelected && styles.exerciseListItemSelected]}
+                        onPress={() => toggleExercise(exercise)}
+                      >
+                        <View style={styles.exerciseListItemContent}>
+                          <Text style={styles.exerciseListItemName}>{exercise.name}</Text>
+                          
+                          <View style={styles.exerciseMetaContainer}>
+                            <View style={styles.categoryBadge}>
+                              <Text style={styles.categoryBadgeText}>{exercise.category}</Text>
+                            </View>
+                            
+                            <View style={styles.muscleGroupBadges}>
+                              {exercise.primaryMuscleGroup && (
+                                <View style={[styles.muscleBadge, styles.musclePrimary]}>
+                                  <Text style={styles.muscleBadgeText}>{exercise.primaryMuscleGroup}</Text>
+                                </View>
+                              )}
+                              {exercise.secondaryMuscleGroup && (
+                                <View style={[styles.muscleBadge, styles.muscleSecondary]}>
+                                  <Text style={styles.muscleBadgeText}>{exercise.secondaryMuscleGroup}</Text>
+                                </View>
+                              )}
+                            </View>
+                          </View>
+                        </View>
 
-                    {isSelected && (
-                      <View style={styles.selectedBadge}>
-                        <Text style={styles.selectedBadgeText}>✓</Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
+                        {isSelected && (
+                          <View style={styles.selectedBadge}>
+                            <Text style={styles.selectedBadgeText}>✓</Text>
+                          </View>
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
             </View>
           </ScrollView>
         </View>
@@ -927,6 +1081,75 @@ const styles = StyleSheet.create({
     color: Colors.dark.text,
     fontSize: 16,
   },
+  filterSection: {
+    marginBottom: 16,
+    flex: 1,
+  },
+  filtersContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 16,
+  },
+  filterLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.dark.text,
+    marginBottom: 8,
+  },
+  dropdownButton: {
+    backgroundColor: Colors.dark.cardBackground,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: Colors.dark.primaryYellow,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  dropdownButtonText: {
+    fontSize: 13,
+    color: Colors.dark.text,
+    fontWeight: '500',
+    flex: 1,
+  },
+  dropdownArrow: {
+    color: Colors.dark.primaryYellow,
+    fontSize: 12,
+    fontWeight: 'bold',
+    marginLeft: 8,
+  },
+  dropdownMenu: {
+    backgroundColor: Colors.dark.cardBackground,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.dark.primaryYellow,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    marginTop: -1,
+    overflow: 'hidden',
+    maxHeight: 200,
+  },
+  dropdownScroll: {
+    maxHeight: 200,
+  },
+  dropdownItem: {
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.background,
+  },
+  dropdownItemActive: {
+    backgroundColor: 'rgba(255, 200, 59, 0.1)',
+  },
+  dropdownItemText: {
+    fontSize: 13,
+    color: Colors.dark.textSecondary,
+  },
+  dropdownItemTextActive: {
+    color: Colors.dark.primaryYellow,
+    fontWeight: '600',
+  },
   selectedSection: {
     marginBottom: 24,
   },
@@ -1051,21 +1274,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: Colors.dark.cardBackground,
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 8,
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: Colors.dark.background,
   },
   exerciseListItemSelected: {
     backgroundColor: 'rgba(255, 200, 59, 0.1)',
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: Colors.dark.primaryYellow,
   },
   exerciseListItemContent: {
     flex: 1,
+    gap: 8,
   },
   exerciseListItemName: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
     color: Colors.dark.text,
   },
   exerciseListItemCategory: {
@@ -1073,17 +1299,79 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
     marginTop: 4,
   },
+  exerciseMetaContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 6,
+    gap: 8,
+  },
+  categoryBadge: {
+    backgroundColor: Colors.dark.background,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  categoryBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.dark.textSecondary,
+  },
+  muscleGroupBadges: {
+    flexDirection: 'row',
+    gap: 6,
+    justifyContent: 'flex-end',
+  },
+  muscleBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  musclePrimary: {
+    backgroundColor: Colors.dark.primaryYellow,
+    color: '#000',
+  },
+  muscleSecondary: {
+    backgroundColor: 'rgba(255, 200, 59, 0.3)',
+    borderWidth: 1,
+    borderColor: Colors.dark.primaryYellow,
+  },
+  muscleBadgeText: {
+    color: '#000',
+    fontSize: 11,
+    fontWeight: '600',
+  },
   selectedBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: Colors.dark.primaryYellow,
     justifyContent: 'center',
     alignItems: 'center',
+    marginLeft: 8,
   },
   selectedBadgeText: {
     color: '#000',
     fontWeight: 'bold',
+    fontSize: 16,
+  },
+  loadingExercises: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  loadingText: {
+    color: Colors.dark.text,
+    marginTop: 12,
+    fontSize: 14,
+  },
+  noExercises: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  noExercisesText: {
+    color: Colors.dark.textSecondary,
     fontSize: 14,
   },
 
