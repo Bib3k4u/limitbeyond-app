@@ -1,7 +1,13 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { User, LoginRequest, SignupRequest } from '@/types';
-import { apiService } from '@/services/api';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  ReactNode,
+} from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { User, LoginRequest, SignupRequest } from "@/types";
+import { apiService } from "@/services/api";
 
 interface AuthContextType {
   user: User | null;
@@ -25,14 +31,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const checkAuth = async () => {
     try {
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await AsyncStorage.getItem("auth_token");
       if (token) {
-        const userData = await apiService.getCurrentUser();
-        setUser(userData);
+        try {
+          const userData = await apiService.getCurrentUser();
+          setUser(userData);
+        } catch (error: any) {
+          console.error("Failed to fetch current user:", error);
+          // Token might be expired or invalid, clear it
+          await AsyncStorage.removeItem("auth_token");
+          setUser(null);
+        }
+      } else {
+        setUser(null);
       }
     } catch (error) {
-      console.error('Auth check failed:', error);
-      await AsyncStorage.removeItem('auth_token');
+      console.error("Auth check failed:", error);
+      await AsyncStorage.removeItem("auth_token");
+      setUser(null);
     } finally {
       setIsLoading(false);
     }
@@ -59,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const userData = await apiService.getCurrentUser();
       setUser(userData);
     } catch (error) {
-      console.error('Failed to refresh user:', error);
+      console.error("Failed to refresh user:", error);
     }
   };
 
@@ -83,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
 }

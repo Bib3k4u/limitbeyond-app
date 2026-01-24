@@ -56,8 +56,13 @@ public class UserController {
             UserResponseDTO updatedUser = userService.updateProfile(updateRequest);
             return ResponseEntity.ok(updatedUser);
         } catch (RuntimeException e) {
+            e.printStackTrace(); // Log the full stack trace
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new ErrorResponse(e.getMessage()));
+        } catch (Exception e) {
+            e.printStackTrace(); // Log any other exceptions
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ErrorResponse("An error occurred while updating profile: " + e.getMessage()));
         }
     }
 

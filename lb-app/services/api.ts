@@ -28,12 +28,13 @@ class ApiService {
     options: RequestInit = {}
   ): Promise<T> {
     const token = await this.getToken();
-    const headers: HeadersInit = {
+    const headers: any = {
       'Content-Type': 'application/json',
       ...options.headers,
     };
 
-    if (token && !endpoint.includes('/auth/')) {
+    // Add Authorization header for all endpoints except login/signup
+    if (token && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/signup')) {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
@@ -89,9 +90,30 @@ class ApiService {
   }
 
   async updateProfile(data: Partial<User>): Promise<User> {
+    // Clean up data - only include fields that are explicitly provided
+    const cleanData: any = {};
+    if (data.username !== undefined) {
+      cleanData.username = data.username && typeof data.username === 'string' && data.username.trim() 
+        ? data.username.trim() 
+        : null;
+    }
+    if (data.contact !== undefined) {
+      cleanData.contact = data.contact && typeof data.contact === 'string' && data.contact.trim()
+        ? data.contact.trim()
+        : null;
+    }
+    if (data.weight !== undefined) {
+      cleanData.weight = data.weight;
+    }
+    if (data.height !== undefined) {
+      cleanData.height = data.height;
+    }
+    
+    console.log('Sending update profile request with data:', cleanData);
+    
     return this.request<User>('/auth/profile', {
       method: 'PUT',
-      body: JSON.stringify(data),
+      body: JSON.stringify(cleanData),
     });
   }
 
@@ -161,10 +183,9 @@ class ApiService {
 
   // Check-in APIs
   async createCheckIn(date?: string): Promise<{ checkInId: string; checkInDate: string }> {
-    const body = date ? JSON.stringify({ checkInDate: date }) : undefined;
-    return this.request<{ checkInId: string; checkInDate: string }>('/checkins', {
+    const query = date ? `?date=${date}` : '';
+    return this.request<{ checkInId: string; checkInDate: string }>(`/checkins${query}`, {
       method: 'POST',
-      body,
     });
   }
 

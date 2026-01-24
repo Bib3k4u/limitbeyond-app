@@ -11,7 +11,7 @@ const DEV_API_PORT = '8080';
 // For iOS Simulator: leave as 'localhost'
 // For Android Emulator: use '10.0.2.2'
 // For Physical Devices: use your computer's IP (e.g., '192.168.1.4')
-const PHYSICAL_DEVICE_IP = '192.168.1.2'; // Your computer's IP address
+const PHYSICAL_DEVICE_IP = '172.20.10.3'; // Your computer's IP address
 
 // Auto-detect platform for development
 const getApiBaseUrl = () => {

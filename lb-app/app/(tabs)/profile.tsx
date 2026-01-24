@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -8,29 +8,29 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
-} from 'react-native';
-import { useAuth } from '@/contexts/AuthContext';
-import { apiService } from '@/services/api';
-import { Colors } from '@/constants/theme';
+} from "react-native";
+import { useAuth } from "@/contexts/AuthContext";
+import { apiService } from "@/services/api";
+import { Colors } from "@/constants/theme";
 
 export default function ProfileScreen() {
   const { user, logout, refreshUser } = useAuth();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
-    username: '',
-    contact: '',
-    weight: '',
-    height: '',
+    username: "",
+    contact: "",
+    weight: "",
+    height: "",
   });
 
   useEffect(() => {
     if (user) {
       setFormData({
-        username: user.username || '',
-        contact: user.contact || '',
-        weight: user.weight?.toString() || '',
-        height: user.height?.toString() || '',
+        username: user.username || "",
+        contact: user.contact || "",
+        weight: user.weight?.toString() || "",
+        height: user.height?.toString() || "",
       });
     }
   }, [user]);
@@ -38,28 +38,57 @@ export default function ProfileScreen() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await apiService.updateProfile({
-        username: formData.username || null,
-        contact: formData.contact || null,
-        weight: formData.weight ? parseFloat(formData.weight) : null,
-        height: formData.height ? parseFloat(formData.height) : null,
-      });
+      // Validate weight and height if provided
+      if (formData.weight && isNaN(parseFloat(formData.weight))) {
+        Alert.alert("Error", "Weight must be a valid number");
+        setSaving(false);
+        return;
+      }
+      if (formData.height && isNaN(parseFloat(formData.height))) {
+        Alert.alert("Error", "Height must be a valid number");
+        setSaving(false);
+        return;
+      }
+
+      const updateData: any = {};
+
+      // Only include fields that have been provided (even if empty)
+      if (formData.username !== undefined) {
+        updateData.username = formData.username || null;
+      }
+      if (formData.contact !== undefined) {
+        updateData.contact = formData.contact || null;
+      }
+      if (formData.weight !== undefined) {
+        updateData.weight = formData.weight
+          ? parseFloat(formData.weight)
+          : null;
+      }
+      if (formData.height !== undefined) {
+        updateData.height = formData.height
+          ? parseFloat(formData.height)
+          : null;
+      }
+
+      console.log("Profile update data:", updateData);
+      await apiService.updateProfile(updateData);
       await refreshUser();
       setEditing(false);
-      Alert.alert('Success', 'Profile updated successfully');
+      Alert.alert("Success", "Profile updated successfully");
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to update profile');
+      console.error("Profile update error:", error);
+      Alert.alert("Error", error.message || "Failed to update profile");
     } finally {
       setSaving(false);
     }
   };
 
   const handleLogout = () => {
-    Alert.alert('Logout', 'Are you sure you want to logout?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert("Logout", "Are you sure you want to logout?", [
+      { text: "Cancel", style: "cancel" },
       {
-        text: 'Logout',
-        style: 'destructive',
+        text: "Logout",
+        style: "destructive",
         onPress: async () => {
           await logout();
         },
@@ -87,10 +116,12 @@ export default function ProfileScreen() {
                 placeholder="Enter username"
                 placeholderTextColor={Colors.dark.textSecondary}
                 value={formData.username}
-                onChangeText={(value) => setFormData({ ...formData, username: value })}
+                onChangeText={(value) =>
+                  setFormData({ ...formData, username: value })
+                }
               />
             ) : (
-              <Text style={styles.value}>{user?.username || 'Not set'}</Text>
+              <Text style={styles.value}>{user?.username || "Not set"}</Text>
             )}
           </View>
 
@@ -102,11 +133,13 @@ export default function ProfileScreen() {
                 placeholder="Enter contact"
                 placeholderTextColor={Colors.dark.textSecondary}
                 value={formData.contact}
-                onChangeText={(value) => setFormData({ ...formData, contact: value })}
+                onChangeText={(value) =>
+                  setFormData({ ...formData, contact: value })
+                }
                 keyboardType="phone-pad"
               />
             ) : (
-              <Text style={styles.value}>{user?.contact || 'Not set'}</Text>
+              <Text style={styles.value}>{user?.contact || "Not set"}</Text>
             )}
           </View>
 
@@ -118,11 +151,15 @@ export default function ProfileScreen() {
                 placeholder="Enter weight"
                 placeholderTextColor={Colors.dark.textSecondary}
                 value={formData.weight}
-                onChangeText={(value) => setFormData({ ...formData, weight: value })}
+                onChangeText={(value) =>
+                  setFormData({ ...formData, weight: value })
+                }
                 keyboardType="numeric"
               />
             ) : (
-              <Text style={styles.value}>{user?.weight ? `${user.weight} kg` : 'Not set'}</Text>
+              <Text style={styles.value}>
+                {user?.weight ? `${user.weight} kg` : "Not set"}
+              </Text>
             )}
           </View>
 
@@ -134,11 +171,15 @@ export default function ProfileScreen() {
                 placeholder="Enter height"
                 placeholderTextColor={Colors.dark.textSecondary}
                 value={formData.height}
-                onChangeText={(value) => setFormData({ ...formData, height: value })}
+                onChangeText={(value) =>
+                  setFormData({ ...formData, height: value })
+                }
                 keyboardType="numeric"
               />
             ) : (
-              <Text style={styles.value}>{user?.height ? `${user.height} cm` : 'Not set'}</Text>
+              <Text style={styles.value}>
+                {user?.height ? `${user.height} cm` : "Not set"}
+              </Text>
             )}
           </View>
         </View>
@@ -163,10 +204,10 @@ export default function ProfileScreen() {
                 onPress={() => {
                   setEditing(false);
                   setFormData({
-                    username: user?.username || '',
-                    contact: user?.contact || '',
-                    weight: user?.weight?.toString() || '',
-                    height: user?.height?.toString() || '',
+                    username: user?.username || "",
+                    contact: user?.contact || "",
+                    weight: user?.weight?.toString() || "",
+                    height: user?.height?.toString() || "",
                   });
                 }}
               >
@@ -182,7 +223,10 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           )}
 
-          <TouchableOpacity style={[styles.button, styles.logoutButton]} onPress={handleLogout}>
+          <TouchableOpacity
+            style={[styles.button, styles.logoutButton]}
+            onPress={handleLogout}
+          >
             <Text style={styles.logoutButtonText}>Logout</Text>
           </TouchableOpacity>
         </View>
@@ -202,7 +246,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 32,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     color: Colors.dark.text,
     marginBottom: 24,
   },
@@ -229,7 +273,7 @@ const styles = StyleSheet.create({
   value: {
     fontSize: 16,
     color: Colors.dark.text,
-    fontWeight: '500',
+    fontWeight: "500",
   },
   input: {
     backgroundColor: Colors.dark.background,
@@ -246,23 +290,23 @@ const styles = StyleSheet.create({
   button: {
     borderRadius: 12,
     padding: 16,
-    alignItems: 'center',
+    alignItems: "center",
   },
   editButton: {
     backgroundColor: Colors.dark.primaryYellow,
   },
   editButtonText: {
-    color: '#000',
+    color: "#000",
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   saveButton: {
     backgroundColor: Colors.dark.primaryYellow,
   },
   saveButtonText: {
-    color: '#000',
+    color: "#000",
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   cancelButton: {
     backgroundColor: Colors.dark.cardBackground,
@@ -272,7 +316,7 @@ const styles = StyleSheet.create({
   cancelButtonText: {
     color: Colors.dark.text,
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   logoutButton: {
     backgroundColor: Colors.dark.cardBackground,
@@ -282,6 +326,6 @@ const styles = StyleSheet.create({
   logoutButtonText: {
     color: Colors.dark.accentOrange,
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
   },
 });

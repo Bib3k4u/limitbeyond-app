@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -8,14 +8,14 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
-} from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
-import { useAuth } from '@/contexts/AuthContext';
-import { apiService } from '@/services/api';
-import { Workout } from '@/types';
-import { Colors } from '@/constants/theme';
-import { CircularProgress } from '@/components/CircularProgress';
-import { Calendar } from 'react-native-calendars';
+} from "react-native";
+import { useRouter, useFocusEffect } from "expo-router";
+import { useAuth } from "@/contexts/AuthContext";
+import { apiService } from "@/services/api";
+import { Workout } from "@/types";
+import { Colors } from "@/constants/theme";
+import { CircularProgress } from "@/components/CircularProgress";
+import { Calendar } from "react-native-calendars";
 
 export default function HomeScreen() {
   const { user } = useAuth();
@@ -36,7 +36,7 @@ export default function HomeScreen() {
   useFocusEffect(
     React.useCallback(() => {
       loadData();
-    }, [])
+    }, []),
   );
 
   const loadData = async () => {
@@ -53,7 +53,8 @@ export default function HomeScreen() {
 
       // Get recent workouts (last 5)
       const sorted = workouts.sort(
-        (a, b) => new Date(b.workoutDate).getTime() - new Date(a.workoutDate).getTime()
+        (a, b) =>
+          new Date(b.workoutDate).getTime() - new Date(a.workoutDate).getTime(),
       );
       setRecentWorkouts(sorted.slice(0, 5));
 
@@ -77,18 +78,29 @@ export default function HomeScreen() {
         streak,
       });
 
-      // Calculate today's activity progress
-      const today = new Date().toISOString().split('T')[0];
-      const todayWorkout = workouts.find((w) => w.workoutDate === today);
+      // Calculate today's activity progress - use proper date format
+      const todayDate = new Date();
+      const todayStr =
+        todayDate.getFullYear() +
+        "-" +
+        String(todayDate.getMonth() + 1).padStart(2, "0") +
+        "-" +
+        String(todayDate.getDate()).padStart(2, "0");
+
+      const todayWorkout = workouts.find((w) => w.workoutDate === todayStr);
       if (todayWorkout) {
-        const completedExercises = todayWorkout.exercises.filter((ex) => ex.isCompleted).length;
+        const completedExercises = todayWorkout.exercises.filter(
+          (ex) => ex.isCompleted,
+        ).length;
         const totalExercises = todayWorkout.exercises.length;
-        setActivityProgress(totalExercises > 0 ? (completedExercises / totalExercises) * 100 : 0);
+        setActivityProgress(
+          totalExercises > 0 ? (completedExercises / totalExercises) * 100 : 0,
+        );
       } else {
         setActivityProgress(0);
       }
     } catch (error) {
-      console.error('Failed to load data:', error);
+      console.error("Failed to load data:", error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -98,41 +110,61 @@ export default function HomeScreen() {
   const calculateStreak = (dates: string[]): number => {
     if (dates.length === 0) return 0;
 
-    const sortedDates = dates
-      .map((d) => new Date(d))
-      .sort((a, b) => b.getTime() - a.getTime());
+    // Convert strings to comparable format (YYYY-MM-DD)
+    const normalizedDates = dates.map((d) => {
+      // Handle both ISO string and date-only formats
+      if (d.includes("T")) {
+        return d.split("T")[0];
+      }
+      return d;
+    });
+
+    const uniqueDates = Array.from(new Set(normalizedDates)).sort().reverse();
 
     let streak = 0;
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const todayStr =
+      today.getFullYear() +
+      "-" +
+      String(today.getMonth() + 1).padStart(2, "0") +
+      "-" +
+      String(today.getDate()).padStart(2, "0");
 
-    // Check if today or yesterday is in the list
-    const todayStr = today.toISOString().split('T')[0];
-    const yesterday = new Date(today);
+    const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    const yesterdayStr =
+      yesterday.getFullYear() +
+      "-" +
+      String(yesterday.getMonth() + 1).padStart(2, "0") +
+      "-" +
+      String(yesterday.getDate()).padStart(2, "0");
 
-    if (!sortedDates.includes(todayStr) && !sortedDates.includes(yesterdayStr)) {
+    // Start from today or yesterday
+    let currentDateStr = uniqueDates.includes(todayStr)
+      ? todayStr
+      : uniqueDates.includes(yesterdayStr)
+        ? yesterdayStr
+        : null;
+
+    if (!currentDateStr) {
       return 0; // No recent check-ins
     }
 
-    // Start from today or yesterday
-    let currentDate = sortedDates.includes(todayStr) ? today : yesterday;
-    let dateIndex = 0;
-
-    while (dateIndex < sortedDates.length) {
-      const checkInDate = sortedDates[dateIndex];
-      const checkInDateOnly = new Date(checkInDate);
-      checkInDateOnly.setHours(0, 0, 0, 0);
-
-      if (
-        checkInDateOnly.getTime() === currentDate.getTime() ||
-        checkInDateOnly.getTime() === currentDate.getTime() - 86400000
-      ) {
+    for (const checkInDate of uniqueDates) {
+      // Compare date strings directly
+      if (checkInDate === currentDateStr) {
         streak++;
-        currentDate = new Date(checkInDateOnly);
-        currentDate.setDate(currentDate.getDate() - 1);
-        dateIndex++;
+        // Move to previous day
+        const dateStr = currentDateStr as string;
+        const [year, month, day] = dateStr.split("-").map(Number);
+        const prevDate = new Date(year, month - 1, day);
+        prevDate.setDate(prevDate.getDate() - 1);
+        currentDateStr =
+          prevDate.getFullYear() +
+          "-" +
+          String(prevDate.getMonth() + 1).padStart(2, "0") +
+          "-" +
+          String(prevDate.getDate()).padStart(2, "0");
       } else {
         break;
       }
@@ -143,7 +175,7 @@ export default function HomeScreen() {
 
   const handleCheckIn = async () => {
     if (checkedInToday) {
-      Alert.alert('Already Checked In', 'You have already checked in today!');
+      Alert.alert("Already Checked In", "You have already checked in today!");
       return;
     }
 
@@ -151,30 +183,35 @@ export default function HomeScreen() {
     try {
       await apiService.createCheckIn();
       setCheckedInToday(true);
-      const today = new Date().toISOString().split('T')[0];
+      const today = new Date().toISOString().split("T")[0];
       setCheckInDates((prev) => new Set([...prev, today]));
       await loadData(); // Refresh to update streak
-      Alert.alert('Success', 'Checked in successfully! 🔥');
+      Alert.alert("Success", "Checked in successfully! 🔥");
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to check in');
+      Alert.alert("Error", error.message || "Failed to check in");
     } finally {
       setCheckingIn(false);
     }
   };
 
   const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
+    // Parse the date string properly without timezone issues
+    const [year, month, day] = dateString.split("-").map(Number);
+    const date = new Date(year, month - 1, day);
+
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const dateOnly = new Date(date);
+    dateOnly.setHours(0, 0, 0, 0);
+
+    if (dateOnly.getTime() === today.getTime()) return "Today";
+
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
+    if (dateOnly.getTime() === yesterday.getTime()) return "Yesterday";
 
-    if (date.toDateString() === today.toDateString()) {
-      return 'Today';
-    } else if (date.toDateString() === yesterday.toDateString()) {
-      return 'Yesterday';
-    } else {
-      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    }
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
   const getExerciseCount = (workout: Workout) => {
@@ -186,20 +223,23 @@ export default function HomeScreen() {
     return workout.exercises.length * 5;
   };
 
-  // Prepare marked dates for calendar
   const markedDates: any = {};
   checkInDates.forEach((date) => {
     markedDates[date] = {
-      marked: true,
-      dotColor: Colors.dark.primaryGreen,
-      selected: false,
+      selected: true,
+      selectedColor: Colors.dark.primaryYellow, // Background color for check-in dates
+      selectedTextColor: "#000", // Text color for the date
     };
   });
 
-  const today = new Date().toISOString().split('T')[0];
-  if (markedDates[today]) {
-    markedDates[today].selected = true;
-    markedDates[today].selectedColor = Colors.dark.primaryGreen;
+  // Handle today's date separately if needed
+  const today = new Date().toISOString().split("T")[0];
+  if (!checkInDates.has(today)) {
+    markedDates[today] = {
+      selected: true,
+      selectedColor: Colors.dark.primaryGreen, // Different color for today if not checked in
+      selectedTextColor: "#000",
+    };
   }
 
   if (loading) {
@@ -215,7 +255,11 @@ export default function HomeScreen() {
       style={styles.container}
       showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={loadData} tintColor={Colors.dark.primaryYellow} />
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={loadData}
+          tintColor={Colors.dark.primaryYellow}
+        />
       }
     >
       <View style={styles.content}>
@@ -227,7 +271,11 @@ export default function HomeScreen() {
 
         {/* Check-in Button */}
         {!checkedInToday && (
-          <TouchableOpacity style={styles.checkInButton} onPress={handleCheckIn} disabled={checkingIn}>
+          <TouchableOpacity
+            style={styles.checkInButton}
+            onPress={handleCheckIn}
+            disabled={checkingIn}
+          >
             {checkingIn ? (
               <ActivityIndicator color="#000" />
             ) : (
@@ -247,17 +295,17 @@ export default function HomeScreen() {
               calendarBackground: Colors.dark.cardBackground,
               textSectionTitleColor: Colors.dark.text,
               selectedDayBackgroundColor: Colors.dark.primaryGreen,
-              selectedDayTextColor: '#000',
+              selectedDayTextColor: "#000",
               todayTextColor: Colors.dark.primaryYellow,
               dayTextColor: Colors.dark.text,
               textDisabledColor: Colors.dark.textSecondary,
               dotColor: Colors.dark.primaryGreen,
-              selectedDotColor: '#000',
+              selectedDotColor: "#000",
               arrowColor: Colors.dark.primaryYellow,
               monthTextColor: Colors.dark.text,
-              textDayFontWeight: '500',
-              textMonthFontWeight: 'bold',
-              textDayHeaderFontWeight: '600',
+              textDayFontWeight: "500",
+              textMonthFontWeight: "bold",
+              textDayHeaderFontWeight: "600",
               textDayFontSize: 14,
               textMonthFontSize: 16,
               textDayHeaderFontSize: 12,
@@ -279,7 +327,9 @@ export default function HomeScreen() {
         <View style={styles.statsContainer}>
           <View style={styles.statCard}>
             <Text style={styles.statIcon}>🔥</Text>
-            <Text style={styles.statValue}>{stats.calories.toLocaleString()}</Text>
+            <Text style={styles.statValue}>
+              {stats.calories.toLocaleString()}
+            </Text>
             <Text style={styles.statLabel}>Calories</Text>
           </View>
           <View style={styles.statCard}>
@@ -297,12 +347,14 @@ export default function HomeScreen() {
         {/* Start Workout Button */}
         <TouchableOpacity
           style={styles.startWorkoutButton}
-          onPress={() => router.push('/(tabs)/workout')}
+          onPress={() => router.push("/(tabs)/workout")}
         >
           <View style={styles.startWorkoutContent}>
             <View>
               <Text style={styles.startWorkoutTitle}>Start Workout</Text>
-              <Text style={styles.startWorkoutSubtitle}>Begin your training session</Text>
+              <Text style={styles.startWorkoutSubtitle}>
+                Begin your training session
+              </Text>
             </View>
             <Text style={styles.startWorkoutIcon}>⚡</Text>
           </View>
@@ -312,7 +364,7 @@ export default function HomeScreen() {
         <View style={styles.recentWorkoutsSection}>
           <View style={styles.recentWorkoutsHeader}>
             <Text style={styles.recentWorkoutsTitle}>Recent Workouts</Text>
-            <TouchableOpacity onPress={() => router.push('/(tabs)/progress')}>
+            <TouchableOpacity onPress={() => router.push("/(tabs)/progress")}>
               <Text style={styles.seeAllText}>See All &gt;</Text>
             </TouchableOpacity>
           </View>
@@ -320,25 +372,62 @@ export default function HomeScreen() {
           {recentWorkouts.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyStateText}>No workouts yet</Text>
-              <Text style={styles.emptyStateSubtext}>Start your first workout!</Text>
+              <Text style={styles.emptyStateSubtext}>
+                Start your first workout!
+              </Text>
             </View>
           ) : (
-            recentWorkouts.map((workout) => (
-              <TouchableOpacity
-                key={workout.workoutId}
-                style={styles.workoutCard}
-                onPress={() => router.push(`/(tabs)/workout?workoutId=${workout.workoutId}`)}
-              >
-                <View style={styles.workoutCardContent}>
-                  <View>
-                    <Text style={styles.workoutName}>{workout.workoutName}</Text>
-                    <Text style={styles.workoutDetails}>
-                      {getExerciseCount(workout)} exercises • {getWorkoutDuration(workout)} min
-                    </Text>
-                  </View>
-                  <Text style={styles.workoutDate}>{formatDate(workout.workoutDate)}</Text>
-                </View>
-              </TouchableOpacity>
+            // Group workouts by date
+            Object.entries(
+              recentWorkouts.reduce(
+                (acc, workout) => {
+                  const workoutDate = workout.workoutDate;
+                  if (!acc[workoutDate]) {
+                    acc[workoutDate] = [];
+                  }
+                  acc[workoutDate].push(workout);
+                  return acc;
+                },
+                {} as Record<string, Workout[]>,
+              ),
+            ).map(([date, workoutsOnDate]) => (
+              <View key={date} style={styles.workoutDateGroup}>
+                <Text style={styles.workoutDateHeader}>
+                  {formatDate(date)} ·{" "}
+                  {new Date(date + "T00:00:00Z").toLocaleDateString("en-US", {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </Text>
+                {workoutsOnDate.map((workout) => (
+                  <TouchableOpacity
+                    key={workout.workoutId}
+                    style={styles.workoutCard}
+                    onPress={() =>
+                      router.push(
+                        `/(tabs)/workout?workoutId=${workout.workoutId}`,
+                      )
+                    }
+                  >
+                    <View style={styles.workoutCardContent}>
+                      <View>
+                        <Text style={styles.workoutName}>
+                          {workout.workoutName}
+                        </Text>
+                        <Text style={styles.workoutDetails}>
+                          {getExerciseCount(workout)} exercises •{" "}
+                          {getWorkoutDuration(workout)} min
+                        </Text>
+                      </View>
+                      <Text style={styles.workoutDate}>
+                        {formatDate(workout.workoutDate)}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
             ))
           )}
         </View>
@@ -355,8 +444,8 @@ const styles = StyleSheet.create({
   loadingContainer: {
     flex: 1,
     backgroundColor: Colors.dark.background,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   content: {
     padding: 20,
@@ -367,7 +456,7 @@ const styles = StyleSheet.create({
   },
   welcomeText: {
     fontSize: 32,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     color: Colors.dark.text,
     marginBottom: 4,
   },
@@ -379,13 +468,13 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.primaryGreen,
     borderRadius: 12,
     padding: 16,
-    alignItems: 'center',
+    alignItems: "center",
     marginBottom: 16,
   },
   checkInButtonText: {
-    color: '#000',
+    color: "#000",
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   calendarCard: {
     backgroundColor: Colors.dark.cardBackground,
@@ -401,16 +490,16 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: "600",
     color: Colors.dark.text,
     marginBottom: 16,
   },
   progressContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   statsContainer: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 12,
     marginBottom: 16,
   },
@@ -419,7 +508,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.cardBackground,
     borderRadius: 16,
     padding: 16,
-    alignItems: 'center',
+    alignItems: "center",
   },
   statIcon: {
     fontSize: 24,
@@ -427,7 +516,7 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontSize: 20,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     color: Colors.dark.text,
     marginBottom: 4,
   },
@@ -442,19 +531,19 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   startWorkoutContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   startWorkoutTitle: {
     fontSize: 20,
-    fontWeight: 'bold',
-    color: '#000',
+    fontWeight: "bold",
+    color: "#000",
     marginBottom: 4,
   },
   startWorkoutSubtitle: {
     fontSize: 14,
-    color: '#000',
+    color: "#000",
     opacity: 0.8,
   },
   startWorkoutIcon: {
@@ -464,14 +553,14 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   recentWorkoutsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 16,
   },
   recentWorkoutsTitle: {
     fontSize: 20,
-    fontWeight: '600',
+    fontWeight: "600",
     color: Colors.dark.text,
   },
   seeAllText: {
@@ -482,7 +571,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.cardBackground,
     borderRadius: 16,
     padding: 32,
-    alignItems: 'center',
+    alignItems: "center",
   },
   emptyStateText: {
     fontSize: 16,
@@ -493,6 +582,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.dark.textSecondary,
   },
+  workoutDateGroup: {
+    marginBottom: 20,
+  },
+  workoutDateHeader: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: Colors.dark.primaryYellow,
+    marginBottom: 12,
+    marginLeft: 4,
+  },
   workoutCard: {
     backgroundColor: Colors.dark.cardBackground,
     borderRadius: 16,
@@ -500,13 +599,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   workoutCardContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   workoutName: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
     color: Colors.dark.text,
     marginBottom: 4,
   },

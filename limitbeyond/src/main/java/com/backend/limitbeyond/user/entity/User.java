@@ -26,7 +26,7 @@ public class User {
     @Column
     private Double height; // in cm
 
-    @Column(unique = true, nullable = true)
+    @Column(nullable = true)
     private String username; // Nullable - users can sign up without username
 
     @Column(nullable = false)

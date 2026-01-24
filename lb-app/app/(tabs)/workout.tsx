@@ -11,11 +11,13 @@ import {
   TextInput,
   Image,
   StatusBar,
+  Platform,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { apiService } from '@/services/api';
 import { Exercise, WorkoutExercise, Workout } from '@/types';
 import { Colors } from '@/constants/theme';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 const HEADER_IMAGE_URI =
   'https://images.pexels.com/photos/949128/pexels-photo-949128.jpeg';
@@ -26,6 +28,7 @@ export default function WorkoutScreen() {
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingWorkoutId, setEditingWorkoutId] = useState<string | null>(null);
+  const [selectedWorkoutDetail, setSelectedWorkoutDetail] = useState<Workout | null>(null);
 
   // Workout creation state
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -34,6 +37,8 @@ export default function WorkoutScreen() {
     new Map()
   );
   const [workoutName, setWorkoutName] = useState('');
+  const [workoutDate, setWorkoutDate] = useState<Date>(new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -74,6 +79,7 @@ export default function WorkoutScreen() {
 
   const handleCreateNew = () => {
     setWorkoutName('');
+    setWorkoutDate(new Date());
     setSelectedExercises(new Set());
     setWorkoutExercises(new Map());
     setEditingWorkoutId(null);
@@ -84,6 +90,7 @@ export default function WorkoutScreen() {
     try {
       const workout = await apiService.getWorkout(workoutId);
       setWorkoutName(workout.workoutName);
+      setWorkoutDate(new Date(workout.workoutDate + 'T00:00:00Z'));
       setEditingWorkoutId(workoutId);
 
       const newSelected = new Set<string>();
@@ -105,36 +112,26 @@ export default function WorkoutScreen() {
       setSelectedExercises(newSelected);
       setWorkoutExercises(newWorkoutExercises);
       setShowCreateModal(true);
-    } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to load workout');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to load workout');
+    }
+  };
+
+  const handleDateChange = (event: any, selectedDate?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowDatePicker(false);
+    }
+    if (selectedDate) {
+      setWorkoutDate(selectedDate);
     }
   };
 
   const handleCopy = async (workoutId: string) => {
     try {
-      const copied = await apiService.copyWorkout(workoutId);
-      setWorkoutName(copied.workoutName || '');
-      setEditingWorkoutId(null);
-
-      const newSelected = new Set<string>();
-      const newWorkoutExercises = new Map<string, WorkoutExercise>();
-
-      copied.exercises.forEach((ex: any) => {
-        newSelected.add(ex.exerciseId);
-        newWorkoutExercises.set(ex.exerciseId, {
-          exerciseId: ex.exerciseId,
-          sets: ex.sets.map((s: any) => ({
-            setNumber: s.setNumber,
-            reps: s.reps,
-            weightLifted: s.weightLifted,
-          })),
-          isCompleted: false,
-        });
-      });
-
-      setSelectedExercises(newSelected);
-      setWorkoutExercises(newWorkoutExercises);
-      setShowCreateModal(true);
+      const today = new Date().toISOString().split('T')[0];
+      const copiedWorkout = await apiService.copyWorkout(workoutId, today);
+      await loadWorkouts();
+      Alert.alert('Success', 'Workout copied to today!');
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to copy workout');
     }
@@ -261,20 +258,30 @@ export default function WorkoutScreen() {
 
     setSaving(true);
     try {
+      const dateStr = workoutDate.toISOString().split('T')[0];
+      
       if (editingWorkoutId) {
         await apiService.updateWorkout(editingWorkoutId, {
           workoutName: workoutName.trim(),
-          workoutDate: new Date().toISOString().split('T')[0],
+          workoutDate: dateStr,
           exercises: exercisesArray,
         });
         Alert.alert('Success', 'Workout updated!');
       } else {
         await apiService.createWorkout({
           workoutName: workoutName.trim(),
-          workoutDate: new Date().toISOString().split('T')[0],
+          workoutDate: dateStr,
           exercises: exercisesArray,
         });
-        Alert.alert('Success', 'Workout saved!');
+        
+        // Auto check-in for the workout date
+        try {
+          await apiService.createCheckIn(dateStr);
+        } catch (checkInError) {
+          console.log('Check-in already exists for this date or error:', checkInError);
+        }
+        
+        Alert.alert('Success', 'Workout created and checked in! 🔥');
       }
       setShowCreateModal(false);
       await loadWorkouts();
@@ -286,9 +293,21 @@ export default function WorkoutScreen() {
   };
 
   const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
+    const [year, month, day] = dateString.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
+    
     const today = new Date();
-    if (date.toDateString() === today.toDateString()) return 'Today';
+    today.setHours(0, 0, 0, 0);
+    
+    const dateOnly = new Date(date);
+    dateOnly.setHours(0, 0, 0, 0);
+    
+    if (dateOnly.getTime() === today.getTime()) return 'Today';
+    
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (dateOnly.getTime() === yesterday.getTime()) return 'Yesterday';
+    
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
@@ -316,20 +335,20 @@ export default function WorkoutScreen() {
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
 
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        {/* ✅ Header Image as BG + Heading/Subheading */}
+        {/* Header Image */}
         <View style={styles.headerImageWrap}>
           <Image source={{ uri: HEADER_IMAGE_URI }} style={styles.headerImage} />
           <View style={styles.headerOverlay} />
 
           <View style={styles.headerTextContainer}>
             <Text style={styles.headerTitle}>Workouts</Text>
-            <Text style={styles.headerSubtitle}>Plan, track and crush today’s session</Text>
+            <Text style={styles.headerSubtitle}>Plan, track and crush today's session</Text>
           </View>
         </View>
 
         <View style={styles.content}>
           <TouchableOpacity style={styles.createButton} onPress={handleCreateNew}>
-            <Text style={styles.createButtonText}>+ Create New Workout for Today</Text>
+            <Text style={styles.createButtonText}>+ Create New Workout</Text>
           </TouchableOpacity>
 
           <View style={styles.workoutsSection}>
@@ -349,12 +368,20 @@ export default function WorkoutScreen() {
                       <Text style={styles.workoutDate}>{formatDate(workout.workoutDate)}</Text>
                       <Text style={styles.workoutDetails}>{workout.exercises.length} exercises</Text>
                     </View>
-                    <WorkoutMenu
-                      workoutId={workout.workoutId}
-                      onEdit={() => handleEdit(workout.workoutId)}
-                      onCopy={() => handleCopy(workout.workoutId)}
-                      onDelete={() => handleDelete(workout.workoutId)}
-                    />
+                    <View style={styles.workoutCardActions}>
+                      <TouchableOpacity
+                        style={styles.detailButton}
+                        onPress={() => setSelectedWorkoutDetail(workout)}
+                      >
+                        <Text style={styles.detailButtonText}>View</Text>
+                      </TouchableOpacity>
+                      <WorkoutMenu
+                        workoutId={workout.workoutId}
+                        onEdit={() => handleEdit(workout.workoutId)}
+                        onCopy={() => handleCopy(workout.workoutId)}
+                        onDelete={() => handleDelete(workout.workoutId)}
+                      />
+                    </View>
                   </View>
                 </View>
               ))
@@ -391,6 +418,33 @@ export default function WorkoutScreen() {
                 onChangeText={setWorkoutName}
               />
             </View>
+
+            {/* Date Picker */}
+            <View style={styles.datePickerContainer}>
+              <Text style={styles.label}>Workout Date</Text>
+              <TouchableOpacity
+                style={styles.dateInput}
+                onPress={() => setShowDatePicker(true)}
+              >
+                <Text style={styles.dateInputText}>
+                  {workoutDate.toLocaleDateString('en-US', {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {showDatePicker && (
+              <DateTimePicker
+                value={workoutDate}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={handleDateChange}
+              />
+            )}
 
             <View style={styles.searchContainer}>
               <TextInput
@@ -506,6 +560,95 @@ export default function WorkoutScreen() {
           </ScrollView>
         </View>
       </Modal>
+
+      {/* Workout Detail Modal */}
+      <Modal visible={!!selectedWorkoutDetail} animationType="slide" presentationStyle="pageSheet">
+        <View style={styles.detailModalContainer}>
+          <View style={styles.detailModalHeader}>
+            <TouchableOpacity onPress={() => setSelectedWorkoutDetail(null)}>
+              <Text style={styles.detailModalCloseButton}>← Back</Text>
+            </TouchableOpacity>
+            <Text style={styles.detailModalTitle}>Workout Details</Text>
+            <View style={{ width: 60 }} />
+          </View>
+
+          {selectedWorkoutDetail && (
+            <ScrollView style={styles.detailModalContent}>
+              <Text style={styles.detailWorkoutName}>{selectedWorkoutDetail.workoutName}</Text>
+              <Text style={styles.detailWorkoutDate}>
+                {formatDate(selectedWorkoutDetail.workoutDate)}
+              </Text>
+
+              <Text style={styles.detailSectionTitle}>Exercises</Text>
+
+              {selectedWorkoutDetail.exercises.map((exercise, index) => (
+                <View key={index} style={styles.detailExerciseCard}>
+                  <View style={styles.detailExerciseHeader}>
+                    <View style={styles.detailExerciseInfo}>
+                      <Text style={styles.detailExerciseName}>{exercise.exerciseName || 'Exercise'}</Text>
+                      <Text style={styles.detailExerciseSets}>{exercise.sets.length} sets</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[
+                        styles.completeButton,
+                        exercise.isCompleted && styles.completeButtonActive,
+                      ]}
+                      onPress={() => {
+                        // Update exercise completion
+                        const updated = { ...selectedWorkoutDetail };
+                        updated.exercises[index].isCompleted = !updated.exercises[index].isCompleted;
+                        setSelectedWorkoutDetail(updated);
+                      }}
+                    >
+                      <Text style={styles.completeButtonText}>
+                        {exercise.isCompleted ? '✓' : 'Mark'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.detailSetsContainer}>
+                    {exercise.sets.map((set, setIndex) => (
+                      <View key={setIndex} style={styles.detailSetRow}>
+                        <Text style={styles.detailSetNumber}>Set {set.setNumber}</Text>
+                        <Text style={styles.detailSetInfo}>
+                          {set.reps} reps × {set.weightLifted}kg
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ))}
+
+              <TouchableOpacity
+                style={styles.updateButton}
+                onPress={async () => {
+                  setSaving(true);
+                  try {
+                    await apiService.updateWorkout(selectedWorkoutDetail.workoutId, {
+                      workoutName: selectedWorkoutDetail.workoutName,
+                      workoutDate: selectedWorkoutDetail.workoutDate,
+                      exercises: selectedWorkoutDetail.exercises,
+                    });
+                    Alert.alert('Success', 'Workout updated!');
+                    setSelectedWorkoutDetail(null);
+                    await loadWorkouts();
+                  } catch (error: any) {
+                    Alert.alert('Error', error.message || 'Failed to update workout');
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#000" />
+                ) : (
+                  <Text style={styles.updateButtonText}>Save Changes</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -554,7 +697,7 @@ function WorkoutMenu({
                 onCopy();
               }}
             >
-              <Text style={styles.menuItemText}>Copy</Text>
+              <Text style={styles.menuItemText}>Copy to Today</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -587,8 +730,6 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
-
-  // ✅ Header background image
   headerImageWrap: {
     height: '28%',
     minHeight: 220,
@@ -622,12 +763,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: 'rgba(255,255,255,0.9)',
   },
-
   content: {
     padding: 20,
     paddingTop: 20,
   },
-
   createButton: {
     backgroundColor: Colors.dark.primaryYellow,
     borderRadius: 16,
@@ -640,7 +779,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
   },
-
   workoutsSection: {
     marginTop: 8,
   },
@@ -650,26 +788,23 @@ const styles = StyleSheet.create({
     color: Colors.dark.text,
     marginBottom: 16,
   },
-
   emptyState: {
-    backgroundColor: Colors.dark.cardBackground,
-    borderRadius: 16,
-    padding: 32,
     alignItems: 'center',
+    paddingVertical: 40,
   },
   emptyStateText: {
-    fontSize: 16,
+    fontSize: 18,
+    fontWeight: 'bold',
     color: Colors.dark.text,
-    marginBottom: 4,
+    marginBottom: 8,
   },
   emptyStateSubtext: {
     fontSize: 14,
     color: Colors.dark.textSecondary,
   },
-
   workoutCard: {
     backgroundColor: Colors.dark.cardBackground,
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 16,
     marginBottom: 12,
   },
@@ -681,55 +816,44 @@ const styles = StyleSheet.create({
   workoutCardInfo: {
     flex: 1,
   },
+  workoutCardActions: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
   workoutName: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: 'bold',
     color: Colors.dark.text,
-    marginBottom: 4,
+    marginBottom: 8,
   },
   workoutDate: {
     fontSize: 14,
-    color: Colors.dark.textSecondary,
+    color: Colors.dark.primaryYellow,
     marginBottom: 4,
   },
   workoutDetails: {
-    fontSize: 14,
+    fontSize: 12,
     color: Colors.dark.textSecondary,
   },
-
+  detailButton: {
+    backgroundColor: Colors.dark.primaryGreen,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  detailButtonText: {
+    color: '#000',
+    fontWeight: 'bold',
+    fontSize: 12,
+  },
   menuButton: {
     fontSize: 24,
     color: Colors.dark.text,
-    paddingHorizontal: 8,
-  },
-  menuOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  menuContainer: {
-    backgroundColor: Colors.dark.cardBackground,
-    borderRadius: 12,
-    minWidth: 200,
     padding: 8,
   },
-  menuItem: {
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
-  },
-  menuItemDanger: {
-    borderBottomWidth: 0,
-  },
-  menuItemText: {
-    fontSize: 16,
-    color: Colors.dark.text,
-  },
-  menuItemTextDanger: {
-    color: Colors.dark.accentOrange,
-  },
-
+  
+  // Modal styles
   modalContainer: {
     flex: 1,
     backgroundColor: Colors.dark.background,
@@ -738,35 +862,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
-    paddingTop: 60,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: Colors.dark.cardBackground,
+    marginTop: Platform.OS === 'android' ? 10 : 0,
   },
   modalCancelButton: {
-    color: Colors.dark.textSecondary,
+    color: Colors.dark.primaryYellow,
     fontSize: 16,
+    fontWeight: '500',
   },
   modalTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: 'bold',
     color: Colors.dark.text,
   },
   modalSaveButton: {
     color: Colors.dark.primaryYellow,
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: 'bold',
   },
   modalContent: {
     flex: 1,
     padding: 20,
   },
-
   workoutNameContainer: {
     marginBottom: 20,
   },
   label: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     color: Colors.dark.text,
     marginBottom: 8,
@@ -774,55 +899,63 @@ const styles = StyleSheet.create({
   workoutNameInput: {
     backgroundColor: Colors.dark.cardBackground,
     borderRadius: 12,
-    padding: 16,
-    fontSize: 16,
+    padding: 12,
     color: Colors.dark.text,
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
+    fontSize: 16,
   },
-
+  datePickerContainer: {
+    marginBottom: 20,
+  },
+  dateInput: {
+    backgroundColor: Colors.dark.cardBackground,
+    borderRadius: 12,
+    padding: 12,
+    justifyContent: 'center',
+  },
+  dateInputText: {
+    color: Colors.dark.text,
+    fontSize: 16,
+    fontWeight: '500',
+  },
   searchContainer: {
     marginBottom: 20,
   },
   searchInput: {
     backgroundColor: Colors.dark.cardBackground,
     borderRadius: 12,
-    padding: 16,
-    fontSize: 16,
+    padding: 12,
     color: Colors.dark.text,
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
+    fontSize: 16,
   },
-
   selectedSection: {
     marginBottom: 24,
   },
   exerciseCard: {
     backgroundColor: Colors.dark.cardBackground,
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 16,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   exerciseHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   exerciseHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    gap: 12,
   },
   checkbox: {
     width: 24,
     height: 24,
     borderRadius: 6,
     borderWidth: 2,
-    borderColor: Colors.dark.border,
-    marginRight: 12,
-    alignItems: 'center',
+    borderColor: Colors.dark.primaryYellow,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   checkboxChecked: {
     backgroundColor: Colors.dark.primaryGreen,
@@ -830,11 +963,10 @@ const styles = StyleSheet.create({
   },
   checkmark: {
     color: '#000',
-    fontSize: 16,
     fontWeight: 'bold',
   },
   exerciseName: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600',
     color: Colors.dark.text,
     flex: 1,
@@ -844,113 +976,271 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   removeButtonText: {
-    color: Colors.dark.accentOrange,
-    fontSize: 14,
+    color: Colors.dark.primaryYellow,
+    fontWeight: '600',
+    fontSize: 12,
   },
-
   setsContainer: {
-    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: Colors.dark.background,
+    paddingTop: 12,
   },
   setHeader: {
     flexDirection: 'row',
+    justifyContent: 'space-around',
     marginBottom: 8,
-    paddingHorizontal: 4,
   },
   setHeaderText: {
-    fontSize: 12,
-    color: Colors.dark.textSecondary,
-    fontWeight: '600',
     flex: 1,
+    color: Colors.dark.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
     textAlign: 'center',
   },
   setRow: {
     flexDirection: 'row',
+    justifyContent: 'space-around',
     alignItems: 'center',
     marginBottom: 8,
-    gap: 8,
+    paddingVertical: 8,
+    backgroundColor: Colors.dark.background,
+    borderRadius: 8,
   },
   setNumber: {
-    fontSize: 14,
+    flex: 1,
+    textAlign: 'center',
     color: Colors.dark.text,
     fontWeight: '600',
-    width: 40,
-    textAlign: 'center',
   },
   setInput: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 14,
+    backgroundColor: Colors.dark.cardBackground,
+    marginHorizontal: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 6,
     color: Colors.dark.text,
     textAlign: 'center',
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
+    fontSize: 14,
   },
   deleteSetButton: {
-    width: 32,
-    height: 32,
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   deleteSetText: {
-    color: Colors.dark.accentOrange,
-    fontSize: 24,
+    color: Colors.dark.primaryYellow,
+    fontSize: 20,
     fontWeight: 'bold',
   },
   addSetButton: {
-    marginTop: 8,
-    paddingVertical: 12,
     alignItems: 'center',
+    paddingVertical: 12,
+    marginTop: 8,
   },
   addSetText: {
     color: Colors.dark.primaryYellow,
-    fontSize: 14,
     fontWeight: '600',
+    fontSize: 14,
   },
-
   exerciseListSection: {
-    marginTop: 8,
+    marginBottom: 40,
   },
   exerciseListItem: {
-    backgroundColor: Colors.dark.cardBackground,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: 'transparent',
+    backgroundColor: Colors.dark.cardBackground,
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
   },
   exerciseListItemSelected: {
+    backgroundColor: 'rgba(255, 200, 59, 0.1)',
+    borderWidth: 1,
     borderColor: Colors.dark.primaryYellow,
   },
   exerciseListItemContent: {
     flex: 1,
   },
   exerciseListItemName: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     color: Colors.dark.text,
-    marginBottom: 4,
   },
   exerciseListItemCategory: {
     fontSize: 12,
     color: Colors.dark.textSecondary,
+    marginTop: 4,
   },
   selectedBadge: {
     width: 24,
     height: 24,
     borderRadius: 12,
     backgroundColor: Colors.dark.primaryYellow,
-    alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 12,
+    alignItems: 'center',
   },
   selectedBadgeText: {
     color: '#000',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+
+  // Detail Modal styles
+  detailModalContainer: {
+    flex: 1,
+    backgroundColor: Colors.dark.background,
+  },
+  detailModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.cardBackground,
+    marginTop: Platform.OS === 'android' ? 10 : 0,
+  },
+  detailModalCloseButton: {
+    color: Colors.dark.primaryYellow,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  detailModalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: Colors.dark.text,
+  },
+  detailModalContent: {
+    flex: 1,
+    padding: 20,
+  },
+  detailWorkoutName: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: Colors.dark.text,
+    marginBottom: 8,
+  },
+  detailWorkoutDate: {
+    fontSize: 14,
+    color: Colors.dark.primaryYellow,
+    marginBottom: 20,
+  },
+  detailSectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: Colors.dark.text,
+    marginBottom: 12,
+  },
+  detailExerciseCard: {
+    backgroundColor: Colors.dark.cardBackground,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+  },
+  detailExerciseHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  detailExerciseInfo: {
+    flex: 1,
+  },
+  detailExerciseName: {
     fontSize: 16,
     fontWeight: 'bold',
+    color: Colors.dark.text,
+  },
+  detailExerciseSets: {
+    fontSize: 12,
+    color: Colors.dark.textSecondary,
+    marginTop: 4,
+  },
+  completeButton: {
+    backgroundColor: Colors.dark.cardBackground,
+    borderWidth: 2,
+    borderColor: Colors.dark.primaryYellow,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  completeButtonActive: {
+    backgroundColor: Colors.dark.primaryGreen,
+    borderColor: Colors.dark.primaryGreen,
+  },
+  completeButtonText: {
+    color: Colors.dark.primaryYellow,
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  detailSetsContainer: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.dark.background,
+    paddingTop: 12,
+  },
+  detailSetRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    backgroundColor: Colors.dark.background,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  detailSetNumber: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.dark.textSecondary,
+  },
+  detailSetInfo: {
+    fontSize: 12,
+    color: Colors.dark.text,
+    fontWeight: '500',
+  },
+  updateButton: {
+    backgroundColor: Colors.dark.primaryYellow,
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 20,
+    marginBottom: 40,
+  },
+  updateButtonText: {
+    color: '#000',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+
+  // Menu styles
+  menuOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  menuContainer: {
+    backgroundColor: Colors.dark.cardBackground,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+  },
+  menuItem: {
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.background,
+  },
+  menuItemText: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: Colors.dark.primaryYellow,
+  },
+  menuItemDanger: {
+    borderBottomWidth: 0,
+  },
+  menuItemTextDanger: {
+    color: '#FF6B6B',
   },
 });

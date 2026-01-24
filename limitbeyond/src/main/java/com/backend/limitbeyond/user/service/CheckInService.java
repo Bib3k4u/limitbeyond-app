@@ -24,9 +24,40 @@ public class CheckInService {
     }
 
     private User getCurrentUser() {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        String email = getEmailFromSecurityContext();
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+    private String getEmailFromSecurityContext() {
+        try {
+            org.springframework.security.core.Authentication authentication = org.springframework.security.core.context.SecurityContextHolder
+                    .getContext().getAuthentication();
+            if (authentication == null) {
+                throw new RuntimeException("No authentication found in security context");
+            }
+
+            Object principal = authentication.getPrincipal();
+            if (principal == null) {
+                throw new RuntimeException("Principal is null");
+            }
+
+            if (principal instanceof org.springframework.security.core.userdetails.UserDetails) {
+                String email = ((org.springframework.security.core.userdetails.UserDetails) principal).getUsername();
+                if (email == null || email.trim().isEmpty()) {
+                    throw new RuntimeException("Email extracted from UserDetails is empty");
+                }
+                return email;
+            } else {
+                String email = principal.toString();
+                if (email == null || email.trim().isEmpty()) {
+                    throw new RuntimeException("Email extracted from principal toString is empty");
+                }
+                return email;
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to extract email from security context: " + e.getMessage(), e);
+        }
     }
 
     public CheckIn checkIn(LocalDate date) {
