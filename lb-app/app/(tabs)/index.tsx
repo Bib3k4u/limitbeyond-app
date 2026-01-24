@@ -242,14 +242,6 @@ export default function HomeScreen() {
     };
   }
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.dark.primaryYellow} />
-      </View>
-    );
-  }
-
   return (
     <ScrollView
       style={styles.container}
@@ -369,7 +361,13 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
 
-          {recentWorkouts.length === 0 ? (
+          {loading ? (
+            <ActivityIndicator
+              size="large"
+              color={Colors.dark.primaryYellow}
+              style={{ marginVertical: 20 }}
+            />
+          ) : recentWorkouts.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyStateText}>No workouts yet</Text>
               <Text style={styles.emptyStateSubtext}>

@@ -54,14 +54,6 @@ export default function ProgressScreen() {
     return calculateTotalVolume() / workouts.length;
   };
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.dark.primaryYellow} />
-      </View>
-    );
-  }
-
   return (
     <View style={styles.container}>
       {/* Let the header image go behind the status bar */}
@@ -103,7 +95,13 @@ export default function ProgressScreen() {
           {/* Recent Workouts */}
           <View style={styles.workoutsSection}>
             <Text style={styles.sectionTitle}>Workout History</Text>
-            {workouts.length === 0 ? (
+            {loading ? (
+              <ActivityIndicator
+                size="large"
+                color={Colors.dark.primaryYellow}
+                style={{ marginVertical: 20 }}
+              />
+            ) : workouts.length === 0 ? (
               <View style={styles.emptyState}>
                 <Text style={styles.emptyStateText}>No workouts yet</Text>
               </View>
