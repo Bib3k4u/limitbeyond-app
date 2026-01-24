@@ -1113,6 +1113,7 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
     paddingTop: 20,
+    paddingBottom: 140,
   },
   createButton: {
     backgroundColor: Colors.dark.primaryYellow,

@@ -8,10 +8,15 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  Image,
+  StatusBar,
 } from "react-native";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiService } from "@/services/api";
 import { Colors } from "@/constants/theme";
+
+const HEADER_IMAGE_URI =
+  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D";
 
 export default function ProfileScreen() {
   const { user, logout, refreshUser } = useAuth();
@@ -97,141 +102,166 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.content}>
-        <Text style={styles.title}>Profile</Text>
+    <View style={styles.container}>
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle="light-content"
+      />
 
-        {/* User Info */}
-        <View style={styles.section}>
-          <View style={styles.infoRow}>
-            <Text style={styles.label}>Email</Text>
-            <Text style={styles.value}>{user?.email}</Text>
-          </View>
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header Image */}
+        <View style={styles.headerImageWrap}>
+          <Image
+            source={{ uri: HEADER_IMAGE_URI }}
+            style={styles.headerImage}
+          />
+          <View style={styles.headerOverlay} />
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Username</Text>
-            {editing ? (
-              <TextInput
-                style={styles.input}
-                placeholder="Enter username"
-                placeholderTextColor={Colors.dark.textSecondary}
-                value={formData.username}
-                onChangeText={(value) =>
-                  setFormData({ ...formData, username: value })
-                }
-              />
-            ) : (
-              <Text style={styles.value}>{user?.username || "Not set"}</Text>
-            )}
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Contact</Text>
-            {editing ? (
-              <TextInput
-                style={styles.input}
-                placeholder="Enter contact"
-                placeholderTextColor={Colors.dark.textSecondary}
-                value={formData.contact}
-                onChangeText={(value) =>
-                  setFormData({ ...formData, contact: value })
-                }
-                keyboardType="phone-pad"
-              />
-            ) : (
-              <Text style={styles.value}>{user?.contact || "Not set"}</Text>
-            )}
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Weight (kg)</Text>
-            {editing ? (
-              <TextInput
-                style={styles.input}
-                placeholder="Enter weight"
-                placeholderTextColor={Colors.dark.textSecondary}
-                value={formData.weight}
-                onChangeText={(value) =>
-                  setFormData({ ...formData, weight: value })
-                }
-                keyboardType="numeric"
-              />
-            ) : (
-              <Text style={styles.value}>
-                {user?.weight ? `${user.weight} kg` : "Not set"}
-              </Text>
-            )}
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Height (cm)</Text>
-            {editing ? (
-              <TextInput
-                style={styles.input}
-                placeholder="Enter height"
-                placeholderTextColor={Colors.dark.textSecondary}
-                value={formData.height}
-                onChangeText={(value) =>
-                  setFormData({ ...formData, height: value })
-                }
-                keyboardType="numeric"
-              />
-            ) : (
-              <Text style={styles.value}>
-                {user?.height ? `${user.height} cm` : "Not set"}
-              </Text>
-            )}
+          <View style={styles.headerTextContainer}>
+            <Text style={styles.headerTitle}>My Profile</Text>
+            <Text style={styles.headerSubtitle}>
+              Manage your account settings
+            </Text>
           </View>
         </View>
 
-        {/* Action Buttons */}
-        <View style={styles.actionsContainer}>
-          {editing ? (
-            <>
+        <View style={styles.content}>
+          {/* User Info */}
+          <View style={styles.section}>
+            <View style={styles.infoRow}>
+              <Text style={styles.label}>Email</Text>
+              <Text style={styles.value}>{user?.email}</Text>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Username</Text>
+              {editing ? (
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter username"
+                  placeholderTextColor={Colors.dark.textSecondary}
+                  value={formData.username}
+                  onChangeText={(value) =>
+                    setFormData({ ...formData, username: value })
+                  }
+                />
+              ) : (
+                <Text style={styles.value}>{user?.username || "Not set"}</Text>
+              )}
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Contact</Text>
+              {editing ? (
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter contact"
+                  placeholderTextColor={Colors.dark.textSecondary}
+                  value={formData.contact}
+                  onChangeText={(value) =>
+                    setFormData({ ...formData, contact: value })
+                  }
+                  keyboardType="phone-pad"
+                />
+              ) : (
+                <Text style={styles.value}>{user?.contact || "Not set"}</Text>
+              )}
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Weight (kg)</Text>
+              {editing ? (
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter weight"
+                  placeholderTextColor={Colors.dark.textSecondary}
+                  value={formData.weight}
+                  onChangeText={(value) =>
+                    setFormData({ ...formData, weight: value })
+                  }
+                  keyboardType="numeric"
+                />
+              ) : (
+                <Text style={styles.value}>
+                  {user?.weight ? `${user.weight} kg` : "Not set"}
+                </Text>
+              )}
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Height (cm)</Text>
+              {editing ? (
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter height"
+                  placeholderTextColor={Colors.dark.textSecondary}
+                  value={formData.height}
+                  onChangeText={(value) =>
+                    setFormData({ ...formData, height: value })
+                  }
+                  keyboardType="numeric"
+                />
+              ) : (
+                <Text style={styles.value}>
+                  {user?.height ? `${user.height} cm` : "Not set"}
+                </Text>
+              )}
+            </View>
+          </View>
+
+          {/* Action Buttons */}
+          <View style={styles.actionsContainer}>
+            {editing ? (
+              <>
+                <TouchableOpacity
+                  style={[styles.button, styles.saveButton]}
+                  onPress={handleSave}
+                  disabled={saving}
+                >
+                  {saving ? (
+                    <ActivityIndicator color="#000" />
+                  ) : (
+                    <Text style={styles.saveButtonText}>Save Changes</Text>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.button, styles.cancelButton]}
+                  onPress={() => {
+                    setEditing(false);
+                    setFormData({
+                      username: user?.username || "",
+                      contact: user?.contact || "",
+                      weight: user?.weight?.toString() || "",
+                      height: user?.height?.toString() || "",
+                    });
+                  }}
+                >
+                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
               <TouchableOpacity
-                style={[styles.button, styles.saveButton]}
-                onPress={handleSave}
-                disabled={saving}
+                style={[styles.button, styles.editButton]}
+                onPress={() => setEditing(true)}
               >
-                {saving ? (
-                  <ActivityIndicator color="#000" />
-                ) : (
-                  <Text style={styles.saveButtonText}>Save Changes</Text>
-                )}
+                <Text style={styles.editButtonText}>Edit Profile</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.button, styles.cancelButton]}
-                onPress={() => {
-                  setEditing(false);
-                  setFormData({
-                    username: user?.username || "",
-                    contact: user?.contact || "",
-                    weight: user?.weight?.toString() || "",
-                    height: user?.height?.toString() || "",
-                  });
-                }}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-            </>
-          ) : (
+            )}
+
             <TouchableOpacity
-              style={[styles.button, styles.editButton]}
-              onPress={() => setEditing(true)}
+              style={[styles.button, styles.logoutButton]}
+              onPress={handleLogout}
             >
-              <Text style={styles.editButtonText}>Edit Profile</Text>
+              <Text style={styles.logoutButtonText}>Logout</Text>
             </TouchableOpacity>
-          )}
-
-          <TouchableOpacity
-            style={[styles.button, styles.logoutButton]}
-            onPress={handleLogout}
-          >
-            <Text style={styles.logoutButtonText}>Logout</Text>
-          </TouchableOpacity>
+          </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -240,9 +270,47 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.dark.background,
   },
+  scrollView: {
+    flex: 1,
+  },
+  headerImageWrap: {
+    height: "28%",
+    minHeight: 220,
+    width: "100%",
+    position: "relative",
+    backgroundColor: Colors.dark.background,
+  },
+  headerImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
+  },
+  headerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.35)",
+  },
+
+  headerTextContainer: {
+    flex: 1,
+    justifyContent: "flex-end",
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+  },
+  headerTitle: {
+    fontSize: 34,
+    fontWeight: "bold",
+    color: "#fff",
+    marginBottom: 6,
+  },
+  headerSubtitle: {
+    fontSize: 16,
+    color: "rgba(255,255,255,0.9)",
+  },
   content: {
     padding: 20,
-    paddingTop: 60,
+    paddingTop: 20,
+    paddingBottom: 100,
   },
   title: {
     fontSize: 32,

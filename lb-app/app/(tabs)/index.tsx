@@ -15,7 +15,6 @@ import { apiService } from "@/services/api";
 import { Workout } from "@/types";
 import { Colors } from "@/constants/theme";
 import { CircularProgress } from "@/components/CircularProgress";
-import { Calendar } from "react-native-calendars";
 
 export default function HomeScreen() {
   const { user } = useAuth();
@@ -223,24 +222,7 @@ export default function HomeScreen() {
     return workout.exercises.length * 5;
   };
 
-  const markedDates: any = {};
-  checkInDates.forEach((date) => {
-    markedDates[date] = {
-      selected: true,
-      selectedColor: Colors.dark.primaryYellow, // Background color for check-in dates
-      selectedTextColor: "#000", // Text color for the date
-    };
-  });
-
-  // Handle today's date separately if needed
   const today = new Date().toISOString().split("T")[0];
-  if (!checkInDates.has(today)) {
-    markedDates[today] = {
-      selected: true,
-      selectedColor: Colors.dark.primaryGreen, // Different color for today if not checked in
-      selectedTextColor: "#000",
-    };
-  }
 
   return (
     <ScrollView
@@ -275,37 +257,6 @@ export default function HomeScreen() {
             )}
           </TouchableOpacity>
         )}
-
-        {/* Calendar */}
-        <View style={styles.calendarCard}>
-          <Text style={styles.cardTitle}>Check-In Calendar</Text>
-          <Calendar
-            current={today}
-            markedDates={markedDates}
-            theme={{
-              backgroundColor: Colors.dark.cardBackground,
-              calendarBackground: Colors.dark.cardBackground,
-              textSectionTitleColor: Colors.dark.text,
-              selectedDayBackgroundColor: Colors.dark.primaryGreen,
-              selectedDayTextColor: "#000",
-              todayTextColor: Colors.dark.primaryYellow,
-              dayTextColor: Colors.dark.text,
-              textDisabledColor: Colors.dark.textSecondary,
-              dotColor: Colors.dark.primaryGreen,
-              selectedDotColor: "#000",
-              arrowColor: Colors.dark.primaryYellow,
-              monthTextColor: Colors.dark.text,
-              textDayFontWeight: "500",
-              textMonthFontWeight: "bold",
-              textDayHeaderFontWeight: "600",
-              textDayFontSize: 14,
-              textMonthFontSize: 16,
-              textDayHeaderFontSize: 12,
-            }}
-            hideExtraDays
-            enableSwipeMonths
-          />
-        </View>
 
         {/* Today's Activity */}
         <View style={styles.activityCard}>

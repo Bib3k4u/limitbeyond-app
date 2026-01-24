@@ -14,7 +14,7 @@ export default function TabLayout() {
         headerShown: false,
         tabBarButton: HapticTab,
         tabBarStyle: {
-          backgroundColor: Colors.dark.cardBackground,
+          backgroundColor: 'none',
           borderTopWidth: 1,
           borderTopColor: Colors.dark.border,
           height: 70,

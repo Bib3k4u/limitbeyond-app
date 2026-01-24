@@ -307,6 +307,7 @@ public class WorkoutService {
     public List<ExerciseHistoryDTO> getExerciseHistory(String exerciseId, LocalDate startDate, LocalDate endDate) {
         User user = getCurrentUser();
 
+        // Optimized query: fetch all data in fewer queries
         List<WorkoutExercise> exercises = workoutExerciseRepository
                 .findByExerciseIdAndWorkoutDateBetween(exerciseId, startDate, endDate);
 
@@ -315,10 +316,23 @@ public class WorkoutService {
                 .filter(we -> we.getWorkout().getUser().getUserId().equals(user.getUserId()))
                 .collect(Collectors.toList());
 
+        if (exercises.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // Batch load all sets at once instead of N+1 queries
+        List<String> workoutExerciseIds = exercises.stream()
+                .map(WorkoutExercise::getWorkoutExerciseId)
+                .collect(Collectors.toList());
+
+        Map<String, List<WorkoutSet>> setsMap = workoutSetRepository
+                .findByWorkoutExerciseWorkoutExerciseIdIn(workoutExerciseIds)
+                .stream()
+                .collect(Collectors.groupingBy(ws -> ws.getWorkoutExercise().getWorkoutExerciseId()));
+
         return exercises.stream()
                 .map(ex -> {
-                    List<WorkoutSet> sets = workoutSetRepository
-                            .findByWorkoutExerciseWorkoutExerciseId(ex.getWorkoutExerciseId());
+                    List<WorkoutSet> sets = setsMap.getOrDefault(ex.getWorkoutExerciseId(), Collections.emptyList());
                     return new ExerciseHistoryDTO(
                             ex.getWorkout().getWorkoutDate(),
                             ex.getWorkout().getWorkoutName(),

@@ -10,7 +10,9 @@ import java.util.List;
 
 public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, String> {
     List<WorkoutSet> findByWorkoutExerciseWorkoutExerciseId(String workoutExerciseId);
-    
+
+    List<WorkoutSet> findByWorkoutExerciseWorkoutExerciseIdIn(List<String> workoutExerciseIds);
+
     @Modifying
     @Query("DELETE FROM WorkoutSet ws WHERE ws.workoutExercise.workoutExerciseId = :workoutExerciseId")
     void deleteByWorkoutExerciseId(@Param("workoutExerciseId") String workoutExerciseId);

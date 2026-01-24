@@ -201,6 +201,21 @@ class ApiService {
     const query = date ? `?date=${date}` : '';
     return this.request<{ checkedIn: boolean }>(`/checkins/status${query}`);
   }
+
+  // Exercise history API
+  async getExerciseHistory(
+    exerciseId: string,
+    startDate?: string,
+    endDate?: string
+  ): Promise<Array<{ date: string; workoutName: string; sets: any[]; totalVolume: number }>> {
+    const queryParams = new URLSearchParams();
+    if (startDate) queryParams.append('startDate', startDate);
+    if (endDate) queryParams.append('endDate', endDate);
+    const query = queryParams.toString();
+    return this.request<Array<{ date: string; workoutName: string; sets: any[]; totalVolume: number }>>(
+      `/workouts/exercises/${exerciseId}/history${query ? `?${query}` : ''}`
+    );
+  }
 }
 
 export const apiService = new ApiService();
